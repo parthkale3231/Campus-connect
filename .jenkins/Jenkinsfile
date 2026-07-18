@@ -8,7 +8,7 @@ pipeline {
     FRONTEND_IMAGE = 'front_backend_tpo_portal-frontend:latest'
     GITHUB_REPO = 'https://github.com/parthkale3231/Campus-connect.git'
     BRANCH_NAME = 'main'
-    KUBE_CONFIG = '/home/ubuntu/.kube/config'
+    KUBE_CONFIG = '/var/lib/jenkins/.kube/config'
   }
 
   stages {
