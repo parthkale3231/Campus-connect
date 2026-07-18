@@ -132,7 +132,7 @@ pipeline {
         }
       }
       steps {
-        sh 'kind load docker-image ${BACKEND_IMAGE} ${FRONTEND_IMAGE} --name kind-kubemind || true'
+        sh 'kind load docker-image ${BACKEND_IMAGE} ${FRONTEND_IMAGE} --name campusconnect  || true'
       }
     }
 
