@@ -1,0 +1,569 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { User, GraduationCap, Code, Briefcase, CheckCircle2, Loader2, X, AlertCircle, FileText, UploadCloud } from 'lucide-react';
+import api from '../../lib/api';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Switch } from '../ui/switch';
+import { Textarea } from '../ui/textarea';
+
+// Simple Textarea wrapper if component missing
+const SimpleTextarea = (props) => (
+    <textarea
+        {...props}
+        className={`flex min-h-[80px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-950 disabled:cursor-not-allowed disabled:opacity-50 ${props.className}`}
+    />
+);
+
+const StudentProfileSetup = ({ onComplete, initialData, isEditMode = false, onClose }) => {
+    const [step, setStep] = useState(0);
+    const [loading, setLoading] = useState(false);
+
+    // Resume State
+    const [resumeFile, setResumeFile] = useState(null);
+
+    // Form State
+    const [formData, setFormData] = useState({
+        // Personal
+        fullName: '',
+        email: '',
+        mobileNumber: '',
+        dob: '',
+        gender: '',
+        address: '',
+        aboutMe: '',
+        languagesKnown: [],
+        newLanguage: '',
+        hobbies: [],
+        newHobby: '',
+        strengths: [],
+        newStrength: '',
+        weaknesses: [],
+        newWeakness: '',
+        linkedIn: '',
+        github: '',
+
+        // Academic
+        collegeName: 'Pune Institute of Computer Technology',
+        department: '',
+        year: '',
+        rollNumber: '',
+
+        // Current Degree
+        cgpa: '',
+        sgpa: '',
+        backlogs: '0',
+
+        // 10th
+        ten_board: '', ten_year: '', ten_percentage: '', ten_school: '',
+
+        // 12th
+        twelve_board: '', twelve_year: '', twelve_percentage: '', twelve_college: '', twelve_stream: '',
+
+        // Diploma
+        isDiploma: false,
+        diploma_college: '', diploma_branch: '', diploma_year: '', diploma_percentage: '',
+
+        // Skills
+        skills: [],
+        newSkill: '',
+        domains: [],
+
+        // Experience (kept in state, not edited)
+        experience: []
+    });
+
+    useEffect(() => {
+        if (initialData) {
+            setFormData(prev => ({
+                ...prev,
+                fullName: initialData.fullName || '',
+                email: initialData.email || '',
+                mobileNumber: initialData.personalInfo?.mobile || initialData.contactNumber || '',
+                dob: initialData.personalInfo?.dateOfBirth?.split('T')[0] || initialData.dateOfBirth?.split('T')[0] || '',
+                gender: initialData.personalInfo?.gender || '',
+                address: initialData.personalInfo?.currentAddress || initialData.address || '',
+                aboutMe: initialData.personalInfo?.aboutMe || '',
+                languagesKnown: initialData.personalInfo?.languagesKnown || [],
+                hobbies: initialData.personalInfo?.hobbies || [],
+                strengths: initialData.personalInfo?.strengths || [],
+                weaknesses: initialData.personalInfo?.weaknesses || [],
+                linkedIn: initialData.personalInfo?.linkedIn || '',
+                github: initialData.personalInfo?.github || '',
+
+                collegeName: initialData.collegeName || 'Pune Institute of Computer Technology',
+                department: initialData.department || '',
+                year: initialData.year || '',
+                rollNumber: initialData.academicDetails?.currentDegree?.rollNumber || initialData.rollNumber || '',
+
+                cgpa: initialData.academicDetails?.currentDegree?.currentCGPA || '',
+                sgpa: initialData.academicDetails?.currentDegree?.latestSGPA || '',
+                backlogs: initialData.academicDetails?.currentDegree?.backlogCount || '0',
+
+                ten_board: initialData.academicDetails?.tenth?.boardName || '',
+                ten_year: initialData.academicDetails?.tenth?.passingYear || '',
+                ten_percentage: initialData.academicDetails?.tenth?.percentage || '',
+                ten_school: initialData.academicDetails?.tenth?.schoolName || '',
+
+                twelve_board: initialData.academicDetails?.twelfth?.boardName || '',
+                twelve_year: initialData.academicDetails?.twelfth?.passingYear || '',
+                twelve_percentage: initialData.academicDetails?.twelfth?.percentage || '',
+                twelve_college: initialData.academicDetails?.twelfth?.collegeName || initialData.academicDetails?.twelfth?.instituteName || '',
+                twelve_stream: initialData.academicDetails?.twelfth?.stream || '',
+                isDiploma: initialData.academicDetails?.twelfth?.isDiploma || false,
+
+                diploma_college: initialData.academicDetails?.diploma?.collegeName || '',
+                diploma_branch: initialData.academicDetails?.diploma?.branch || '',
+                diploma_year: initialData.academicDetails?.diploma?.passingYear || '',
+                diploma_percentage: initialData.academicDetails?.diploma?.percentage || '',
+
+                skills: initialData.skillsAndInterests?.technicalSkills?.programmingLanguages || [],
+                domains: initialData.skillsAndInterests?.areasOfInterest?.domains || [],
+            }));
+        }
+    }, [initialData]);
+
+    const steps = [
+        { title: 'Personal Info', icon: User },
+        { title: 'Academic Details', icon: GraduationCap },
+        { title: 'Skills & Profile', icon: Code },
+        { title: 'Resume', icon: FileText },
+    ];
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        console.log('handleChange:', name, value); // Debug log
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleFileChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+            setResumeFile(e.target.files[0]);
+        }
+    };
+
+    const handleAddArrayItem = (field, newItemField) => {
+        const newValue = formData[newItemField];
+        if (newValue && newValue.trim()) {
+            setFormData(prev => ({
+                ...prev,
+                [field]: [...(prev[field] || []), newValue.trim()],
+                [newItemField]: ''
+            }));
+        }
+    };
+
+    const handleRemoveArrayItem = (field, index) => {
+        setFormData(prev => ({
+            ...prev,
+            [field]: prev[field].filter((_, i) => i !== index)
+        }));
+    };
+
+    const handleSaveStep = async () => {
+        setLoading(true);
+        try {
+            if (step === 0) {
+                if (!formData.mobileNumber || !formData.dob || !formData.gender) {
+                    alert("Please fill all required fields (marked *).");
+                    setLoading(false);
+                    return;
+                }
+                await api.put('/user/profile/personal-info', {
+                    fullName: formData.fullName,
+                    mobile: formData.mobileNumber,
+                    dateOfBirth: formData.dob,
+                    gender: formData.gender,
+                    currentAddress: formData.address || '',
+                    aboutMe: formData.aboutMe || '',
+                    languagesKnown: formData.languagesKnown,
+                    hobbies: formData.hobbies,
+                    strengths: formData.strengths,
+                    weaknesses: formData.weaknesses,
+                    linkedIn: formData.linkedIn || '',
+                    github: formData.github || ''
+                });
+            } else if (step === 1) {
+                const twelfthData = !formData.isDiploma ? {
+                    boardName: formData.twelve_board,
+                    collegeName: formData.twelve_college,
+                    stream: formData.twelve_stream,
+                    passingYear: formData.twelve_year,
+                    percentage: formData.twelve_percentage,
+                    isDiploma: false
+                } : {};
+
+                const diplomaData = formData.isDiploma ? {
+                    collegeName: formData.diploma_college,
+                    branch: formData.diploma_branch,
+                    passingYear: formData.diploma_year,
+                    percentage: formData.diploma_percentage
+                } : {};
+
+                await api.put('/user/profile/academic-details', {
+                    currentDegree: {
+                        rollNumber: formData.rollNumber,
+                        currentCGPA: formData.cgpa,
+                        latestSGPA: formData.sgpa,
+                        backlogCount: formData.backlogs
+                    },
+                    tenth: {
+                        boardName: formData.ten_board,
+                        schoolName: formData.ten_school,
+                        passingYear: formData.ten_year,
+                        percentage: formData.ten_percentage
+                    },
+                    twelfth: twelfthData,
+                    diploma: diplomaData
+                });
+            } else if (step === 2) {
+                await api.put('/user/profile/skills-interests', {
+                    technicalSkills: {
+                        programmingLanguages: formData.skills
+                    },
+                    areasOfInterest: {
+                        domains: formData.domains
+                    }
+                });
+            } else if (step === 3) {
+                // Resume Upload
+                if (resumeFile) {
+                    const data = new FormData();
+                    data.append('resume', resumeFile);
+                    data.append('resumeType', 'General');
+                    data.append('isDefault', 'true');
+
+                    // Note: Browser sets Content-Type boundary automatically
+                    await api.post('/user/profile/resume', data);
+                }
+            }
+
+            if (step < steps.length - 1) {
+                setStep(step + 1);
+            } else {
+                if (onComplete) onComplete();
+            }
+        } catch (error) {
+            console.error("Save failed:", error);
+            const msg = error.response?.data?.message || error.message || "Failed to save changes.";
+            alert(`Error: ${msg}`);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const ArrayInput = ({ label, field, newItemField, placeholder }) => (
+        <div className="mb-4">
+            <label className="block text-sm font-medium text-slate-700 mb-2">{label}</label>
+            <div className="flex flex-wrap gap-2 mb-3">
+                {formData[field]?.map((item, index) => (
+                    <span key={index} className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm flex items-center gap-1">
+                        {item}
+                        <X className="w-3 h-3 cursor-pointer hover:text-red-500" onClick={() => handleRemoveArrayItem(field, index)} />
+                    </span>
+                ))}
+            </div>
+            <div className="flex gap-2">
+                <Input
+                    placeholder={placeholder}
+                    name={newItemField}
+                    value={formData[newItemField] || ''}
+                    onChange={handleChange}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddArrayItem(field, newItemField);
+                        }
+                    }}
+                />
+                <Button onClick={() => handleAddArrayItem(field, newItemField)} variant="outline" type="button" size="sm">Add</Button>
+            </div>
+        </div>
+    );
+
+    return (
+        <div className={`${isEditMode ? 'h-full' : 'bg-slate-50 min-h-screen p-4 md:p-8 flex items-center justify-center'}`}>
+            <div className={` w-full ${isEditMode ? 'h-full' : 'max-w-4xl mx-auto'}`}>
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className={`bg-white flex flex-col ${isEditMode ? 'h-full' : 'rounded-2xl shadow-sm max-h-[90vh] overflow-hidden'}`}
+                >
+                    {/* Header */}
+                    <div className={`${isEditMode ? 'p-4' : 'p-6 md:p-8'} pb-0 shrink-0 z-10 bg-white`}>
+                        {!isEditMode && <h2 className="text-2xl font-bold text-slate-800 mb-6">Complete Your Profile</h2>}
+
+                        {/* Stepper */}
+                        <div className="mb-4 px-1">
+                            <div className="flex justify-between items-center">
+                                {steps.map((s, i) => (
+                                    <div key={i} className="flex items-center flex-1">
+                                        <div className="flex flex-col items-center cursor-pointer relative z-10" onClick={() => isEditMode && setStep(i)}>
+                                            <div
+                                                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all border-2 ${i <= step
+                                                    ? 'bg-slate-800 text-white border-slate-800'
+                                                    : 'bg-white text-slate-300 border-slate-200'
+                                                    }`}
+                                            >
+                                                {i < step ? <CheckCircle2 className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+                                            </div>
+                                            <span className={`text-xs mt-2 font-medium hidden md:block ${i <= step ? 'text-slate-800' : 'text-slate-400'}`}>
+                                                {s.title}
+                                            </span>
+                                        </div>
+                                        {i < steps.length - 1 && (
+                                            <div className={`flex-1 h-0.5 mx-2 -mt-6 ${i < step ? 'bg-slate-800' : 'bg-slate-200'}`} />
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Scrollable Content Area */}
+                    <div className={`flex-1 overflow-y-auto ${isEditMode ? 'p-4' : 'p-6 md:p-8'}`}>
+                        <AnimatePresence mode="wait">
+                            {step === 0 && (
+                                <motion.div key="step0" className="space-y-6" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
+                                    {/* Personal Info Fields */}
+                                    <div className="grid md:grid-cols-2 gap-4">
+                                        <div className="md:col-span-2">
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">About Me <span className="text-xs text-slate-400 font-normal">(Optional)</span></label>
+                                            <SimpleTextarea name="aboutMe" placeholder="Brief introduction about yourself..." value={formData.aboutMe} onChange={handleChange} />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">Mobile Number <span className="text-red-500">*</span></label>
+                                            <Input name="mobileNumber" value={formData.mobileNumber} onChange={handleChange} placeholder="+91 98765 43210" required />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">Date of Birth <span className="text-red-500">*</span></label>
+                                            <Input type="date" name="dob" value={formData.dob} onChange={handleChange} required />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">Gender <span className="text-red-500">*</span></label>
+                                            <select name="gender" value={formData.gender} onChange={handleChange} className="w-full px-3 py-2 border rounded-md">
+                                                <option value="">Select Gender</option>
+                                                <option value="Male">Male</option>
+                                                <option value="Female">Female</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">Address</label>
+                                            <Input name="address" value={formData.address} onChange={handleChange} placeholder="Current City, State" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">LinkedIn URL</label>
+                                            <Input name="linkedIn" value={formData.linkedIn} onChange={handleChange} placeholder="https://linkedin.com/in/..." />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-2">GitHub URL</label>
+                                            <Input name="github" value={formData.github} onChange={handleChange} placeholder="https://github.com/..." />
+                                        </div>
+                                    </div>
+                                    <div className="border-t pt-4 grid md:grid-cols-2 gap-6">
+                                        <ArrayInput label="Languages Known" field="languagesKnown" newItemField="newLanguage" placeholder="English, Hindi..." />
+                                        <ArrayInput label="Hobbies" field="hobbies" newItemField="newHobby" placeholder="Reading, Gaming..." />
+                                        <ArrayInput label="Strengths" field="strengths" newItemField="newStrength" placeholder="Leadership, Punctuality..." />
+                                        <ArrayInput label="Weaknesses" field="weaknesses" newItemField="newWeakness" placeholder="Public Speaking..." />
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {step === 1 && (
+                                <motion.div key="step1" className="space-y-6" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
+                                    {/* Academic Details Fields */}
+                                    <div className="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                                        <h3 className="font-semibold text-slate-800 mb-4 flex items-center gap-2"><Briefcase className="w-4 h-4" /> Current Degree Status</h3>
+                                        <div className="grid md:grid-cols-3 gap-4">
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Current CGPA <span className="text-red-500">*</span></label>
+                                                <Input name="cgpa" type="number" step="0.01" value={formData.cgpa} onChange={handleChange} placeholder="0.00" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Latest SGPA <span className="text-red-500">*</span></label>
+                                                <Input name="sgpa" type="number" step="0.01" value={formData.sgpa} onChange={handleChange} placeholder="0.00" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Active Backlogs <span className="text-red-500">*</span></label>
+                                                <Input name="backlogs" type="number" value={formData.backlogs} onChange={handleChange} placeholder="0" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid md:grid-cols-1 gap-6">
+                                        <div className="border border-slate-200 rounded-lg p-4">
+                                            <h4 className="font-semibold mb-3 text-slate-800">Class X Details</h4>
+                                            <div className="grid md:grid-cols-2 gap-4 mb-2">
+                                                <Input placeholder="School Name" name="ten_school" value={formData.ten_school} onChange={handleChange} />
+                                                <Input placeholder="Board (e.g., CBSE)" name="ten_board" value={formData.ten_board} onChange={handleChange} />
+                                            </div>
+                                            <div className="grid md:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="text-xs text-slate-500 mb-1 block">Passing Year <span className="text-red-500">*</span></label>
+                                                    <Input placeholder="YYYY" name="ten_year" type="number" value={formData.ten_year} onChange={handleChange} />
+                                                </div>
+                                                <div>
+                                                    <label className="text-xs text-slate-500 mb-1 block">Percentage <span className="text-red-500">*</span></label>
+                                                    <Input placeholder="%" name="ten_percentage" type="number" value={formData.ten_percentage} onChange={handleChange} />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="border border-slate-200 rounded-lg p-4">
+                                            <div className="flex justify-between items-center mb-3">
+                                                <h4 className="font-semibold text-slate-800">Class XII / Diploma</h4>
+                                                <div className="flex items-center gap-2 text-sm">
+                                                    <span className={!formData.isDiploma ? "font-bold" : "text-slate-500"}>XII</span>
+                                                    <Switch
+                                                        checked={formData.isDiploma}
+                                                        onCheckedChange={(c) => setFormData(p => ({ ...p, isDiploma: c }))}
+                                                    />
+                                                    <span className={formData.isDiploma ? "font-bold" : "text-slate-500"}>Diploma</span>
+                                                </div>
+                                            </div>
+
+                                            {!formData.isDiploma ? (
+                                                <>
+                                                    <div className="grid md:grid-cols-2 gap-4 mb-2">
+                                                        <Input placeholder="College/Junior College Name" name="twelve_college" value={formData.twelve_college} onChange={handleChange} />
+                                                        <Input placeholder="Board (e.g., HSC)" name="twelve_board" value={formData.twelve_board} onChange={handleChange} />
+                                                    </div>
+                                                    <div className="grid md:grid-cols-3 gap-4">
+                                                        <Input placeholder="Stream (Sci/Comm/Arts)" name="twelve_stream" value={formData.twelve_stream} onChange={handleChange} />
+                                                        <div>
+                                                            <label className="text-xs text-slate-500 mb-1 block">Passing Year <span className="text-red-500">*</span></label>
+                                                            <Input placeholder="YYYY" name="twelve_year" type="number" value={formData.twelve_year} onChange={handleChange} />
+                                                        </div>
+                                                        <div>
+                                                            <label className="text-xs text-slate-500 mb-1 block">Percentage <span className="text-red-500">*</span></label>
+                                                            <Input placeholder="%" name="twelve_percentage" type="number" value={formData.twelve_percentage} onChange={handleChange} />
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <div className="grid md:grid-cols-2 gap-4 mb-2">
+                                                        <Input placeholder="Diploma College Name" name="diploma_college" value={formData.diploma_college} onChange={handleChange} />
+                                                        <Input placeholder="Branch (e.g. Computer)" name="diploma_branch" value={formData.diploma_branch} onChange={handleChange} />
+                                                    </div>
+                                                    <div className="grid md:grid-cols-2 gap-4">
+                                                        <div>
+                                                            <label className="text-xs text-slate-500 mb-1 block">Passing Year <span className="text-red-500">*</span></label>
+                                                            <Input placeholder="YYYY" name="diploma_year" type="number" value={formData.diploma_year} onChange={handleChange} />
+                                                        </div>
+                                                        <div>
+                                                            <label className="text-xs text-slate-500 mb-1 block">Percentage <span className="text-red-500">*</span></label>
+                                                            <Input placeholder="%" name="diploma_percentage" type="number" value={formData.diploma_percentage} onChange={handleChange} />
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {step === 2 && (
+                                <motion.div key="step2" className="space-y-6" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
+                                    <ArrayInput label="Technical Skills" field="skills" newItemField="newSkill" placeholder="Java, Python, React..." />
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-2">Domains of Interest</label>
+                                        <div className="flex flex-wrap gap-2">
+                                            {['Web Development', 'App Development', 'Machine Learning', 'Data Science', 'Cloud Computing', 'Cybersecurity', 'Blockchain'].map(domain => (
+                                                <button
+                                                    key={domain}
+                                                    onClick={() => {
+                                                        const exists = formData.domains.includes(domain);
+                                                        setFormData(p => ({
+                                                            ...p,
+                                                            domains: exists ? p.domains.filter(d => d !== domain) : [...p.domains, domain]
+                                                        }));
+                                                    }}
+                                                    className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${formData.domains.includes(domain)
+                                                        ? 'bg-slate-800 text-white'
+                                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                                        }`}
+                                                >
+                                                    {domain}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-blue-50 p-4 rounded-lg flex gap-3 text-blue-700 text-sm">
+                                        <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                                        <p>Please ensure all details are accurate. Misleading information may lead to disqualification from placement drives.</p>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {step === 3 && (
+                                <motion.div key="step3" className="space-y-6" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
+                                    <div className="text-center p-12 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                                        <div className="w-20 h-20 bg-slate-200 rounded-full flex items-center justify-center mx-auto mb-6">
+                                            <UploadCloud className="w-10 h-10 text-slate-500" />
+                                        </div>
+                                        <h3 className="text-xl font-semibold text-slate-800 mb-3">Upload Resume</h3>
+                                        <p className="text-slate-500 mb-8 max-w-sm mx-auto">Upload your latest resume in PDF format. This will be used for job applications.</p>
+
+                                        <input
+                                            type="file"
+                                            id="resume-upload"
+                                            accept=".pdf"
+                                            className="hidden"
+                                            onChange={handleFileChange}
+                                        />
+                                        <label htmlFor="resume-upload">
+                                            <Button variant="outline" className="cursor-pointer px-8 py-6 h-auto text-base" asChild>
+                                                <span>{resumeFile ? 'Change File' : 'Select PDF File'}</span>
+                                            </Button>
+                                        </label>
+
+                                        {resumeFile && (
+                                            <div className="mt-6 flex items-center justify-center gap-3 text-slate-700 bg-white px-4 py-3 rounded-lg border border-slate-200 inline-flex shadow-sm">
+                                                <FileText className="w-5 h-5 text-red-500" />
+                                                <span className="text-sm font-medium">{resumeFile.name}</span>
+                                            </div>
+                                        )}
+
+                                        {initialData?.resumes && initialData.resumes.length > 0 && !resumeFile && (
+                                            <div className="mt-8 text-sm text-slate-500 bg-blue-50 p-4 rounded-lg inline-block text-blue-700">
+                                                <p className="font-medium">You have {initialData.resumes.length} existing resume(s).</p>
+                                                <p>Uploading a new one here will set it as default.</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </motion.div>
+                            )}
+
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Footer - Sticky Bottom */}
+                    <div className={`border-t border-slate-200 bg-white rounded-b-2xl shrink-0 flex justify-between ${isEditMode ? 'p-3' : 'p-6'}`}>
+                        {isEditMode && step === 0 ? (
+                            <Button variant="outline" onClick={onClose}>Cancel</Button>
+                        ) : (
+                            <Button
+                                variant="outline"
+                                onClick={() => setStep(Math.max(0, step - 1))}
+                                disabled={step === 0}
+                            >
+                                Previous
+                            </Button>
+                        )}
+
+                        <Button onClick={handleSaveStep} disabled={loading} className="bg-slate-800 hover:bg-slate-900 text-white min-w-[120px]">
+                            {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                            {step < steps.length - 1 ? 'Save & Next' : 'Finish'}
+                        </Button>
+                    </div>
+                </motion.div>
+            </div>
+        </div >
+    );
+};
+
+export default StudentProfileSetup;

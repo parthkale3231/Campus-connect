@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+  namespace: tpo-portal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo
+  template:
+    metadata:
+      labels:
+        app: mongo
+    spec:
+      initContainers:
+        - name: init-mongo-data
+          image: busybox:1.36
+          command: ["sh", "-c", "mkdir -p /data/db && chmod 755 /data/db"]
+          volumeMounts:
+            - name: mongo-storage
+              mountPath: /data/db
+      containers:
+        - name: mongo
+          image: mongo:7
+          ports:
+            - containerPort: 27017
+          livenessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: mongo-storage
+              mountPath: /data/db
+        - name: mongo-sidecar
+          image: busybox:1.36
+          command: ["sh", "-c", "while true; do echo 'mongo sidecar running'; sleep 60; done"]
+      volumes:
+        - name: mongo-storage
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: tpo-portal
+spec:
+  selector:
+    app: mongo
+  ports:
+    - port: 27017
+      targetPort: 27017

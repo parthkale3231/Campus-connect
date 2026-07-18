@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log
+.vscode
+.git
+.gitignore
+.env
+.env.*
+dist
+coverage
+*.log
+Dockerfile*
+*.tmp
+*.swp
+*.swo
+__pycache__
+.DS_Store

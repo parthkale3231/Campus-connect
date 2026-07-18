@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: tpo-portal
+data:
+  NODE_ENV: development
+  PORT: "5000"
+  MONGODB_URI: mongodb://mongo:27017/tpo_portal
+  CLIENT_URL: http://localhost:3000
+  VITE_API_URL: http://localhost:5000
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secrets
+  namespace: tpo-portal
+type: Opaque
+stringData:
+  SESSION_SECRET: tpo-portal-secret-key-change-in-production
